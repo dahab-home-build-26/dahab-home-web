@@ -1,0 +1,20 @@
+name: publish
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: unzip site
+        run: |
+          unzip -o dahab-home-web.zip -d .
+          rm -f dahab-home-web.zip
+      - name: commit
+        run: |
+          git config user.name "publish-bot"
+          git config user.email "publish-bot@users.noreply.github.com"
+          git add -A
+          git commit -m "publish site from zip" || echo "nothing to commit"
+          git push
