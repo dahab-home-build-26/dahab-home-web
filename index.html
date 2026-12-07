@@ -14,7 +14,7 @@
     This is a placeholder for base href that will be replaced by the value of
     the `--base-href` argument provided to `flutter build`.
   -->
-  <base href="/dahab-home-web/">
+  <base href="/">
 
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
@@ -112,6 +112,128 @@
       }, true);
     })();
   </script>
-  <script src="flutter_bootstrap.js" async></script>
+  <script src="dahab_call_filter.js"></script>
+  <!-- ٢٢٦: تسجيل الصوت في المتصفح (blob بدل ملف) -->
+  <script src="voice_web.js"></script>
+  <!-- ٢٢٦: كيبورد iOS — Flutter web مابيعرفش ارتفاعه، فبنقيسه من visualViewport -->
+  <script>
+    window.dahabViewport = window.dahabViewport || {
+      inset: function () {
+        var vv = window.visualViewport;
+        if (!vv) return 0;
+        var hidden = window.innerHeight - vv.height - vv.offsetTop;
+        return hidden > 0 ? Math.round(hidden) : 0;
+      },
+      watch: function (cb) {
+        var fire = function () { try { cb(); } catch (e) {} };
+        if (window.visualViewport) {
+          visualViewport.addEventListener('resize', fire);
+          visualViewport.addEventListener('scroll', fire);
+        }
+        window.addEventListener('resize', fire);
+        fire();
+      }
+    };
+  </script>
+  <script>
+    // ٢٢٦: «ضيفه على الشاشة الرئيسية». بيتعرض مرة واحدة، على آيفون بس، ولما
+    // التطبيق يبقى فاتح في تاب عادي (مش من الشاشة الرئيسية)، ومايتعرضش تاني
+    // بعد ما يتشال. مفيش كلام تسويق — جملة تقول له يعمل إيه.
+    window.dahabA2HS = {
+      need: function () {
+        try {
+          if (localStorage.getItem('dahab_a2hs') === '1') return false;
+          var ua = navigator.userAgent || '';
+          var ios = /iPhone|iPad|iPod/.test(ua);
+          var standalone = (window.navigator.standalone === true) ||
+            (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+          return ios && !standalone;
+        } catch (e) { return false; }
+      },
+      dismiss: function () { try { localStorage.setItem('dahab_a2hs', '1'); } catch (e) {} }
+    };
+  </script>
+  <script>
+    // الـservice worker: بيمسك ملفات التطبيق عشان الفتحة التانية تشتغل على نت
+    // ضعيف أو من غيره، وبيتبدّل مع البناء الجديد. لو المتصفح مادعمهوش، التطبيق
+    // بيفتح عادي زي الأول — مفيش حاجة بتقف عليه.
+    (function () {
+      var build = null;
+      var told = false;
+      function tell(msg) {
+        try {
+          var c = navigator.serviceWorker && navigator.serviceWorker.controller;
+          if (c) c.postMessage(msg);
+        } catch (_) {}
+      }
+      function booted() {
+        if (told || !build) return;
+        told = true;
+        tell({ type: 'booted', build: build });
+      }
+      window.__homeTellSW = tell;
+      function boot() {
+        var s = document.createElement('script');
+        s.src = 'flutter_bootstrap.js';
+        s.async = true;
+        document.body.appendChild(s);
+      }
+      // التطبيق قام؟ (نفس الشرط اللي بيخفي شاشة الفتح) → نقول للـSW يمسح كاش
+      // البناء القديم، عشان بناء قديم مايفضلش معلّق.
+      var firstFrame = setInterval(function () {
+        if (document.querySelector('flutter-view') || document.querySelector('flt-glass-pane')) {
+          clearInterval(firstFrame);
+          booted();
+        }
+      }, 400);
+      window.addEventListener('home-ready', booted);
+      window.addEventListener('load', function () { setTimeout(booted, 5000); });
+
+      if (!('serviceWorker' in navigator)) { boot(); return; }
+      var controlled = !!navigator.serviceWorker.controller;
+      navigator.serviceWorker.register('sw.js', { scope: './' }).catch(function () {});
+      navigator.serviceWorker.addEventListener('controllerchange', function () {
+        if (build) tell({ type: 'build', build: build });
+      });
+      function tellBuild() {
+        navigator.serviceWorker.ready
+          .then(function () {
+            return fetch('version.json', { cache: 'no-store' }).then(function (r) {
+              return r.ok ? r.json() : null;
+            });
+          })
+          .then(function (v) {
+            if (v && v.build_number) {
+              build = String(v.build_number);
+              tell({ type: 'build', build: build });
+            }
+          })
+          .catch(function () {});
+      }
+      if (controlled) {
+        // فتحة عادية: الـSW شغال من قبل كده، فبنبدأ على طول.
+        boot();
+        tellBuild();
+      } else {
+        // أول زيارة: بنستنى الـSW يمسك الصفحة (٤ ثواني بالكتير) قبل ما نحمّل
+        // التطبيق، عشان ملفاته تتخزن من أول مرة بدل ما نستنى فتحة تانية.
+        var started = false;
+        var start = function () {
+          if (started) return;
+          started = true;
+          boot();
+          tellBuild();
+        };
+        var timer = setTimeout(start, 4000);
+        navigator.serviceWorker.ready.then(function () {
+          clearTimeout(timer);
+          setTimeout(start, 150);
+        }).catch(function () {
+          clearTimeout(timer);
+          start();
+        });
+      }
+    })();
+  </script>
 </body>
 </html>
