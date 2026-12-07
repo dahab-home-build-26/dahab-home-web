@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <!--
+    If you are serving your web app in a path other than the root, change the
+    href value below to reflect the base path you are serving from.
+
+    The path provided below has to start and end with a slash "/" in order for
+    it to work correctly.
+
+    For more details:
+    * https://developer.mozilla.org/en-US/docs/Web/HTML/Element/base
+
+    This is a placeholder for base href that will be replaced by the value of
+    the `--base-href` argument provided to `flutter build`.
+  -->
+  <base href="/">
+
+  <meta charset="UTF-8">
+  <meta content="IE=Edge" http-equiv="X-UA-Compatible">
+  <meta name="description" content="Home - دردشة خاصة">
+
+  <!-- iOS meta tags & icons -->
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="apple-mobile-web-app-title" content="Home">
+  <link rel="apple-touch-icon" href="icons/Icon-192.png">
+
+  <!-- Favicon -->
+  <link rel="icon" type="image/png" href="favicon.png"/>
+
+  <title>Home</title>
+  <link rel="manifest" href="manifest.json">
+</head>
+<body>
+  <!--
+    شاشة الفتح: بتفضل ظاهرة لحد ما Flutter يطلع أول إطار، وبعدها بتختفي.
+    مفيش أي إعادة تحميل تلقائية هنا: النت البطيء لازم يستنى، مش يلف في حلقة.
+  -->
+  <div id="boot-splash" style="position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#0B141A;color:#E9EDEF;font-family:-apple-system,'Segoe UI',Roboto,sans-serif;direction:rtl;z-index:9999">
+    <div style="width:64px;height:64px;border-radius:20px;background:linear-gradient(135deg,#25D366,#0E7A4A);display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:800;color:#06281c;margin-bottom:14px">H</div>
+    <div style="font-size:20px;font-weight:700;margin-bottom:10px">Home</div>
+    <div style="width:26px;height:26px;border:3px solid #1F2C34;border-top-color:#25D366;border-radius:50%;animation:spin 900ms linear infinite"></div>
+    <div id="boot-msg" style="font-size:13px;color:#8696A0;margin-top:14px;max-width:260px;text-align:center;line-height:1.6">بنفتح Home…</div>
+    <div id="boot-bar" style="width:180px;height:3px;background:#1F2C34;border-radius:2px;margin-top:14px;overflow:hidden">
+      <div id="boot-fill" style="width:8%;height:100%;background:#25D366;transition:width 700ms ease-out"></div>
+    </div>
+  </div>
+  <style>
+    @keyframes spin { to { transform: rotate(360deg); } }
+    /* لو الحركة متقفلة على الجهاز، الدايرة تفضل ثابتة بدون دوران */
+    @media (prefers-reduced-motion: reduce) { #boot-splash div[style*="spin"] { animation: none !important; } }
+  </style>
+  <script>
+    (function () {
+      var splashHidden = false;
+      var fill = document.getElementById('boot-fill');
+      var msg = document.getElementById('boot-msg');
+      var started = Date.now();
+      function setProgress(p) {
+        if (fill && p > parseFloat(fill.style.width)) fill.style.width = p + '%';
+      }
+      function hideSplash() {
+        if (splashHidden) return;
+        splashHidden = true;
+        var s = document.getElementById('boot-splash');
+        if (s) {
+          s.style.transition = 'opacity 260ms ease-out';
+          s.style.opacity = '0';
+          setTimeout(function () { s.style.display = 'none'; }, 300);
+        }
+      }
+      window.__homeHideSplash = hideSplash;
+
+      // تقدّم حقيقي قد ما نقدر: نِسب ثابتة على مراحل معروفة (السكربت اتحمّل،
+      // المحرك اشتغل، أول إطار ظهر)، مش شريط بيكدب.
+      setProgress(20);
+      var marks = [
+        [3000, 35, 'بنحمّل التطبيق…'],
+        [9000, 55, 'الملفات بتوصل… النت عندك ممكن ياخد شوية.'],
+        [18000, 70, 'لسه بنحمّل. سيبيه مفتوح، مش محتاج تعمل حاجة.'],
+        [35000, 82, 'النت بطيء شوية. استنى دقيقة كمان وهيفتح.'],
+        [70000, 90, 'لو فضل كده أكتر من دقيقتين، اقفل الصفحة وافتحها تاني.']
+      ];
+      marks.forEach(function (m) {
+        setTimeout(function () {
+          if (splashHidden) return;
+          setProgress(m[1]);
+          if (msg) msg.textContent = m[2];
+        }, m[0]);
+      });
+
+      // أول إطار: العنصر بيظهر لما Flutter يبدأ يرسم. مفيش أي reload تلقائي.
+      var poll = setInterval(function () {
+        if (document.querySelector('flutter-view') || document.querySelector('flt-glass-pane')) {
+          clearInterval(poll);
+          setProgress(100);
+          setTimeout(hideSplash, 700);
+        }
+      }, 300);
+
+      // شبكة الأمان: لو التطبيق نفسه قال إنه جاهز
+      window.addEventListener('home-ready', hideSplash);
+      // لو حصل خطأ حقيقي في التحميل، بنقولها بصراحة بدل ما الشاشة تفضل ساكتة
+      window.addEventListener('error', function (e) {
+        if (splashHidden) return;
+        var t = e && e.target;
+        if (t && (t.tagName === 'SCRIPT' || t.tagName === 'LINK')) {
+          if (msg) msg.textContent = 'في ملف مفتحش. اقفل الصفحة وافتحها تاني، ولو كرر، قوليلي.';
+          setProgress(95);
+        }
+      }, true);
+    })();
+  </script>
+  <script src="dahab_call_filter.js"></script>
+  <script src="flutter_bootstrap.js" async></script>
+</body>
+</html>
